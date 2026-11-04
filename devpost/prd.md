@@ -6,6 +6,8 @@ status: approved
 # SeatReach — Product Requirements
 
 > Approval note: approved provisionally by the learner's relay assistant under the learner's instruction to proceed; product answers marked [AI-provisional] await the learner's confirmation.
+>
+> Confirmation (2026-10-27, after submission): the learner reviewed the [AI-provisional] answers in this document and kept them all as written. The marks stay to show which answers the relay assistant drafted.
 
 SeatReach checks whether every seat in a simple table layout can be reached from the entrance at the aisle width you need, and names the one tightest gap to fix. It is for volunteer organizers of small events.
 Source: `scope.md > The Unique Kernel`, `scope.md > The Core Loop`, `scope.md > The POC Boundary`.

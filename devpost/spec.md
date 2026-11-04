@@ -6,6 +6,8 @@ status: approved
 # SeatReach — Technical Spec
 
 > Approval note: approved provisionally by the learner's relay assistant under the learner's instruction to proceed; product answers marked [AI-provisional] await the learner's confirmation.
+>
+> Confirmation (2026-10-27, after submission): the learner reviewed the [AI-provisional] answers in this document and kept them all as written. The marks stay to show which answers the relay assistant drafted.
 
 All technical decisions below are [AI-provisional] (made by the relay assistant for the learner to confirm), except where marked as derived from the PRD.
 

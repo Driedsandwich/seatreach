@@ -6,6 +6,8 @@ status: approved
 # SeatReach
 
 > Approval note: approved provisionally by the learner's relay assistant under the learner's instruction to proceed; product answers marked [AI-provisional] await the learner's confirmation.
+>
+> Confirmation (2026-10-27, after submission): the learner reviewed the [AI-provisional] answers in this document and kept them all as written. The marks stay to show which answers the relay assistant drafted.
 
 A quick check of whether every seat in a small event layout can be reached from the entrance at the width you need, with the one tightest gap named. [AI-provisional]
 
