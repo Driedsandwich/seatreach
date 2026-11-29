@@ -5,3 +5,9 @@
 .env
 .env.*
 !.env.example
+
+# Event Skill Pack installed locally (not part of this repository)
+/.agents/
+/.claude/
+/agent/
+/skills-lock.json

@@ -47,6 +47,7 @@ The calculator cuts the room into 10 cm cells and computes, for each free cell, 
 
 - The author is a Japanese speaker and not a software engineer. The idea was chosen by the author from nine candidates that another AI (OpenAI Codex) generated from the public hackathon brief.
 - Planning: in Claude Code, the Devpost Learn Skill Pack's 1-start skill was run in the project folder, and `scope.md`, `prd.md` and `spec.md` were drafted from the Skill Pack's templates and instructions. Because of the deadline, the author asked the assistant to answer the product questions provisionally on the author's behalf. Those answers are marked [AI-provisional] in the documents. After submitting, the author reviewed them on 2026-10-27 and kept them all as written.
+- The Skill Pack itself is not included in this repository. It is the event's [challengepost/learn-ai-basics](https://github.com/challengepost/learn-ai-basics) at commit `a0f0657`, installed into the project folder while building.
 - Build: the code was written by OpenAI Codex, running on the author's own small home computer, from the spec. It was checked in a browser with the included `tests.html` before the demo was recorded.
 - Planning documents: [devpost/scope.md](devpost/scope.md), [devpost/prd.md](devpost/prd.md), [devpost/spec.md](devpost/spec.md).
 - Hosted on GitHub Pages. The demo video is a screen recording with English captions and no voice.
