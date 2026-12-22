@@ -9,7 +9,7 @@ SeatReach checks whether every seat in a small table layout can be reached from 
 - Live demo: https://driedsandwich.github.io/seatreach/
 - Locally: download the repository and open `index.html` in a modern desktop browser. No install, no build step.
 - Tests: open `tests.html` in the browser. It prints "ALL PASS" when the checks succeed.
-- Demo video: [VIDEO URL]
+- Demo video: https://youtu.be/RUyXQaavJl4
 
 ## What it does
 
