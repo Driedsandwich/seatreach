@@ -26,7 +26,7 @@ function refresh() {
   const demo = width === 90 && t6 && t6.x === 1010 && t6.y === 510 && t6.rotated && blocked === 3;
   $('insight-text').textContent = demo
     ? 'Try it: move T6 left 30 cm. Click the table, then press ← three times.'
-    : blocked ? (tightest ? `${Math.round(tightest.gap)} cm tightest gap; ${width} cm needed. Move a nearby table to open the route.` : 'No route to these seats. Move a table to create an approach from the entrance.')
+    : blocked ? (tightest ? `${tightest.gap} cm tightest gap; ${width} cm needed. Move a nearby table to open the route.` : 'No route to these seats. Move a table to create an approach from the entrance.')
     : tables.length ? `Every seat has a route at ${width} cm. Click a seat to trace its path.` : 'Add a table to start checking seat access.';
   updateSelectors();
   describeRoute();
@@ -52,7 +52,7 @@ function updateSelectors() {
 function describeRoute() {
   const seat = analysis.seats.find(s => s.id === selectedSeat);
   $('route-note').textContent = seat
-    ? seat.cells.length ? `${seat.tableId}: ${seat.reachable ? 'reachable' : 'blocked'}. Best route has ${Math.round(seat.gap)} cm minimum clearance width.${seat.reachable ? '' : ' Dashed path is too narrow.'}` : `${seat.tableId}: no route to this seat.`
+    ? seat.route.length ? `${seat.tableId}: ${seat.reachable ? 'reachable' : 'blocked'}. Best route supports up to ${seat.gap} cm.${seat.reachable ? '' : ' Dashed path is too narrow.'}` : `${seat.tableId}: no route to this seat.`
     : 'Dashed routes are too narrow for this width.';
 }
 function requestDraw() {
@@ -77,7 +77,7 @@ function renderPlan(c, w, h, options = {}) {
   const font = (px, weight = 400) => { c.font = `${weight} ${px / scale}px system-ui, sans-serif`; };
   c.fillStyle = paper; c.fillRect(0, 0, 1200, 800);
   c.fillStyle = '#dde8de';
-  for (let i = 0; i < analysis.reached.length; i++) if (analysis.reached[i]) c.fillRect((i % 120) * 10, Math.floor(i / 120) * 10, 10, 10);
+  for (const r of analysis.floor) c.fillRect(r.x, r.y, r.w, r.h);
   c.strokeStyle = '#8a9b7e24'; c.lineWidth = .55 / scale;
   for (let x = 50; x < 1200; x += 50) line(x, 0, x, 800);
   for (let y = 50; y < 800; y += 50) line(0, y, 1200, y);
@@ -86,16 +86,17 @@ function renderPlan(c, w, h, options = {}) {
   c.textAlign = 'right';
   for (let y = 200; y <= 800; y += 200) c.fillText(`${y / 100}${y === 800 ? ' m' : ''}`, -11 / scale, y);
   const seat = analysis.seats.find(s => s.id === selectedSeat);
-  if (seat && seat.cells.length) {
+  if (seat && seat.route.length) {
     c.strokeStyle = seat.reachable ? teal : orange;
     c.lineWidth = 2 / scale;
     c.setLineDash(seat.reachable ? [] : [6 / scale, 4 / scale]);
     c.lineJoin = 'round'; c.beginPath();
-    c.moveTo(150, 800);
-    for (const i of seat.cells) c.lineTo((i % 120 + .5) * 10, (Math.floor(i / 120) + .5) * 10);
+    const [start, ...steps] = seat.route;
+    c.moveTo(start.x, start.y);
+    for (const p of steps) c.lineTo(p.x, p.y);
     c.stroke(); c.setLineDash([]);
-    const last = seat.cells[seat.cells.length - 1];
-    c.fillStyle = seat.reachable ? teal : orange; c.beginPath(); c.arc((last % 120 + .5) * 10, (Math.floor(last / 120) + .5) * 10, 3 / scale, 0, Math.PI * 2); c.fill();
+    const last = seat.route[seat.route.length - 1];
+    c.fillStyle = seat.reachable ? teal : orange; c.beginPath(); c.arc(last.x, last.y, 3 / scale, 0, Math.PI * 2); c.fill();
   }
   for (const s of analysis.seats) {
     c.fillStyle = s.reachable ? '#c2d8cc' : orange;
@@ -120,17 +121,20 @@ function renderPlan(c, w, h, options = {}) {
     }
   }
   // Draw a single worst bottleneck, or the selected blocked seat's bottleneck.
-  const pinch = seat && !seat.reachable && seat.pinch >= 0 ? { cell: seat.pinch, gap: seat.gap } : analysis.pinches.reduce((a,b) => !a || b.gap < a.gap ? b : a, null);
+  const pinch = seat?.pinch || analysis.pinches.reduce((a,b) => !a || b.gap < a.gap ? b : a, null);
   if (pinch) {
-    const i = pinch.cell, x = (i % 120 + .5) * 10, y = (Math.floor(i / 120) + .5) * 10;
-    const horizontal = i % 120 > 0 && i % 120 < 119 && analysis.clearance[i - 1] <= analysis.clearance[i] && analysis.clearance[i + 1] <= analysis.clearance[i];
-    const dx = horizontal ? pinch.gap / 2 : 0, dy = horizontal ? 0 : pinch.gap / 2;
+    const { x, y, axis, gap } = pinch, half = gap / 2, cap = 4 / scale;
     c.strokeStyle = orange; c.lineWidth = 2.5 / scale;
-    line(x - dx, y - dy, x + dx, y + dy);
-    const cap = 4 / scale;
-    if (horizontal) { line(x - dx, y - cap, x - dx, y + cap); line(x + dx, y - cap, x + dx, y + cap); }
-    else { line(x - cap, y - dy, x + cap, y - dy); line(x - cap, y + dy, x + cap, y + dy); }
-    const label = `${Math.round(pinch.gap)} cm gap - needs ${width} cm`;
+    if (axis === 'x') {
+      line(x - half, y, x + half, y);
+      line(x - half, y - cap, x - half, y + cap); line(x + half, y - cap, x + half, y + cap);
+    } else if (axis === 'y') {
+      line(x, y - half, x, y + half);
+      line(x - cap, y - half, x + cap, y - half); line(x - cap, y + half, x + cap, y + half);
+    } else {
+      c.strokeRect(x - half, y - half, gap, gap);
+    }
+    const label = `${gap} cm gap - needs ${width} cm`;
     font(11, 650); const tw = c.measureText(label).width, pad = 7 / scale;
     const lx = Math.max(pad, Math.min(x - tw / 2, 1200 - tw - pad * 2));
     const ly = y > 650 ? Math.min(765, y + 85) : Math.max(35, y - 70);
@@ -240,7 +244,7 @@ $('download').addEventListener('click', () => {
   const c = exportCanvas.getContext('2d'); c.fillStyle = paper; c.fillRect(0, 0, 1800, 1390);
   c.fillStyle = ink; c.font = '600 34px system-ui, sans-serif'; c.fillText(APP_NAME + ' / Community hall', 65, 65);
   c.font = '25px system-ui, sans-serif'; c.fillText(summaryText, 65, 110);
-  c.font = '18px system-ui, sans-serif'; c.fillStyle = '#70766b'; c.fillText(`Required clear width: ${width} cm · Room: 12.0 × 8.0 m · Grid: 10 cm`, 65, 146);
+  c.font = '18px system-ui, sans-serif'; c.fillStyle = '#70766b'; c.fillText(`Required clear width: ${width} cm · Room: 12.0 × 8.0 m · Placement snap: 10 cm`, 65, 146);
   c.save(); c.translate(0, 175); renderPlan(c, 1800, 1150, { paper: true }); c.restore();
   c.fillStyle = '#70766b'; c.font = '17px system-ui, sans-serif';
   c.fillText('Planning aid on a simplified plan. It does not certify accessibility or fire-code compliance.', 65, 1360);
@@ -251,7 +255,9 @@ $('download').addEventListener('click', () => {
   }, 'image/png');
 });
 $('copy').addEventListener('click', async () => {
-  const json = JSON.stringify({ app: APP_NAME, version: 1, units: 'cm', room: Core.ROOM, requiredWidth: width, tables }, null, 2);
+  const seats = analysis.seats.map(({ id, reachable, gap, route, pinch }) => ({ id, reachable, gap, route, pinch }));
+  const json = JSON.stringify({ app: APP_NAME, version: 1, units: 'cm', room: Core.ROOM, requiredWidth: width, tables,
+    analysis: { reachable: analysis.reachable, seats } }, null, 2);
   try {
     if (!navigator.clipboard || !window.isSecureContext) throw new Error('Manual copy required');
     await navigator.clipboard.writeText(json); feedback('Layout JSON copied.');

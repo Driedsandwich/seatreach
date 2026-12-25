@@ -10,8 +10,8 @@
 <body>
   <a href="index.html">← Back to the plan</a>
   <h1>Geometry &amp; route checks</h1>
-  <p>These tests load the same pure logic used by the app. Distances use a Chebyshev transform on 10 cm cells, measured to occupied cell boundaries. Rectangles use cell-centre rasterization; paths use four neighbours. Reported widths have 10 cm grid resolution.</p>
-  <p>Seat access uses the mover’s footprint touching the chair’s outer edge, with its centre offset from the rasterized chair edge by half its width and rounded outward to a grid centre. Sampling can conservatively understate a gap by up to 10 cm (the 120 cm entrance samples as 110 cm). A blocked seat’s widest route uses the largest mover that can reach that approach. Literal centre-cell contact with an obstacle chair cannot accommodate the required mover widths.</p>
+  <p>These tests load the same pure logic used by the app. Routes use the actual rectangular furniture and walls. At each width the graph follows the edges of obstacles expanded by half the mover’s width. Exact fits are allowed, and each route segment is checked for overlap.</p>
+  <p>Seat access means the square touches the chair’s outer edge with its centre aligned along that edge. The widest route and pinch use the widths where expanded boundaries meet. There is no grid rounding in these measurements. The tests on fixed cells exercise the original standalone grid helpers.</p>
   <pre id="results" aria-live="polite">Running tests…
 </pre>
   <p id="timing"></p>
@@ -65,10 +65,14 @@
       test('preset contains six tables and 36 seats', () => preset.length === 6 && a.seats.length === 36);
       test('preset has no chair overlaps or out-of-room geometry', () => preset.every(t => C.canPlace(t, preset)));
       test('preset has exactly the three rear T6 seats blocked at 90 cm', () => a.reachable === 33 && equal(a.seats.filter(s => !s.reachable).map(s => s.id), ['T6-1-0', 'T6-1-1', 'T6-1-2']));
-      test('preset deduplicates its shared 70 cm pinch', () => a.pinches.length === 1 && a.pinches[0].gap === 70 && a.seats.filter(s => !s.reachable).every(s => s.pinch === a.pinches[0].cell));
+      test('preset deduplicates its shared 70 cm pinch', () => a.pinches.length === 1 && a.pinches[0].gap === 70 && a.seats.filter(s => !s.reachable).every(s => s.pinch === a.pinches[0]));
       test('pinch marker spans the actual chair-to-wall gap', () => {
-        const i = a.pinches[0].cell, x = (i % a.cols + .5) * 10, y = (Math.floor(i / a.cols) + .5) * 10;
-        return x - 35 === 1130 && x + 35 === 1200 && a.seats.some(s => s.tableId === 'T6' && s.dx === 1 && y >= s.y && y < s.y + s.h);
+        const { x, y, axis } = a.pinches[0];
+        return axis === 'x' && x - 35 === 1130 && x + 35 === 1200 && a.seats.some(s => s.tableId === 'T6' && s.dx === 1 && y >= s.y && y < s.y + s.h);
+      });
+      test('the pinch marks the gap that holds the seat back, not an equal gap with a way around', () => {
+        const near = dy => C.analyze([{ id: 'T1', x: 470, y: 450 }, { id: 'T2', x: 440, y: 630 + dy }], 65).seats.find(s => s.id === 'T1-1-2');
+        return near(0).gap === 60 && near(0).pinch.x > 600 && near(0).pinch.axis === 'y';
       });
       test('each 10 cm left nudge of T6 is legal', () => [10,20,30].every(dx => { const t = { ...preset[5], x: preset[5].x - dx }; return C.canPlace(t, preset); }));
       const g = C.geometry({ id: 'R', x: 300, y: 300, rotated: true });
@@ -76,7 +80,57 @@
       test('overlapping tables and out-of-room chairs are rejected', () => !C.canPlace({ ...preset[0], id: 'new' }, preset) && !C.canPlace({ id: 'new', x: 0, y: 0 }, []));
       test('analysis does not mutate the input layout', () => JSON.stringify(preset) === snapshot);
       test('empty layout has zero seats and reachable floor', () => { const emptyPlan = C.analyze([], 90); return emptyPlan.seats.length === 0 && emptyPlan.reachable === 0 && emptyPlan.reached.some(Boolean); });
-      test('60 cm approach correctly accounts for rasterized chair edges', () => C.analyze(preset, 60).reachable === 36);
+      for (const width of [115, 120, 125]) test(`120 cm entrance ${width <= 120 ? 'admits' : 'rejects'} a ${width} cm mover`, () => {
+        const plan = C.analyze([], width);
+        const open = plan.reached.some(Boolean);
+        if (open !== (width <= 120)) throw new Error(`expected reachable floor ${width <= 120}, got ${open}`);
+        return true;
+      });
+      test('an open layout has reachable seats at 120 cm', () => C.analyze([{ id: 'A', x: 440, y: 300 }], 120).reachable === 6);
+      test('a table across the entrance blocks all routes', () => {
+        const plan = C.analyze([{ id: 'A', x: 60, y: 680 }], 60);
+        return !plan.seats.some(s => s.reachable) && !plan.reached.some(Boolean);
+      });
+      for (const gap of [80, 90, 110, 115, 120]) {
+        const room = { width: 480, height: 800, cell: 10, entrance: { start: 150, end: 330 } };
+        const partition = [{ id: 'A', x: 0, y: 350 }, { id: 'B', x: 180 + gap, y: 350 }];
+        test(`an aisle of ${gap} cm admits an exact fit and rejects a wider mover`, () => {
+          const across = width => C.analyze(partition, width, room).seats.filter(s => s.dy < 0);
+          // The middle chairs have room to approach independently of the aisle.
+          const exactFit = across(gap).filter(s => s.id.endsWith('-1')), wider = across(gap + .25);
+          if (exactFit.length !== 2 || !exactFit.every(s => s.reachable && s.gap === gap) || wider.some(s => s.reachable))
+            throw new Error(`at ${gap} cm: ${exactFit.map(s => `${s.reachable}/${s.gap}`)}; at ${gap + .25} cm: ${wider.filter(s => s.reachable).length} reachable`);
+          return true;
+        });
+      }
+      test('floating-point rounding cannot open a 120 cm aisle to a wider mover', () => {
+        const room = { width: 480, height: 800, cell: 10, entrance: { start: 150, end: 330 } };
+        const tables = [{ id: 'A', x: 0, y: 350 }, { id: 'B', x: 300, y: 350 }];
+        const plan = C.analyze(tables, 120 + 120 * Number.EPSILON, room);
+        return !plan.seats.some(s => s.dy < 0 && s.reachable);
+      });
+      test('rounding table edges cannot open a 102 cm aisle to a 110 cm mover', () => {
+        const room = { width: 470, height: 800, cell: 10, entrance: { start: 150, end: 320 } };
+        const tables = [{ id: 'A', x: 4, y: 350 }, { id: 'B', x: 286, y: 350 }];
+        const across = C.analyze(tables, 110, room).seats.filter(s => s.dy < 0);
+        if (across.some(s => s.reachable)) throw new Error(`${across.filter(s => s.reachable).length} seats marked reachable across a 102 cm gap`);
+        return across.every(s => s.gap === 102) && C.analyze(tables, 102, room).seats.filter(s => s.dy < 0).every(s => s.reachable);
+      });
+      test('a snapped layout preserves the actual 87.5 cm chair clearance', () => {
+        const tables = [{ id: 'A', x: 180, y: 220, rotated: true }, { id: 'B', x: 380, y: 210 }];
+        const seat = width => C.analyze(tables, width).seats.find(s => s.id === 'A-1-1');
+        return seat(87.5).reachable && seat(90).gap === 87.5 && !seat(90).reachable;
+      });
+      test('a 120 cm route begins at the actual entrance centre and touches the chair', () => {
+        const a = C.analyze([{ id: 'A', x: 440, y: 300 }], 120);
+        return a.seats.every(s => {
+          const start = s.route[0], end = s.route[s.route.length - 1];
+          return start.x === 150 && start.y === 800 && end.x >= s.x && end.x <= s.x + s.w &&
+            end.y === (s.dy < 0 ? s.y - 60 : s.y + s.h + 60) &&
+            s.route.every((p, i) => !i || p.x === s.route[i - 1].x || p.y === s.route[i - 1].y);
+        });
+      });
+      test('60 cm movers can reach all preset seats', () => C.analyze(preset, 60).reachable === 36);
       test('every slider step is monotonic: narrower movers retain access', () => {
         let previous = C.analyze(preset, 60).seats;
         for (let width = 65; width <= 120; width += 5) {
