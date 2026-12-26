@@ -14,15 +14,15 @@ SeatReach checks whether every seat in a small table layout can be reached from 
 ## What it does
 
 - Shows a "Community hall" preset (6 tables, 36 seats, a 12 m x 8 m room, one entrance) as soon as the page opens.
-- Lets you set the width you need to pass, from 60 to 120 cm (default 90 cm, for example a wheelchair), and recomputes live. At 115 and 120 cm every seat shows as blocked, because the 10 cm grid measures the 1.2 m entrance as 110 cm.
-- Shades reachable floor in teal. Seats that cannot be reached are drawn in orange with an icon, so color is not the only signal.
+- Lets you set the width you need to pass, from 60 to 120 cm (default 90 cm, for example a wheelchair), and recomputes live. The 120 cm entrance admits widths up to and including 120 cm when furniture leaves it clear.
+- Shades in teal the floor that the mover's centre can reach. An opening exactly as wide as the mover is passable but too thin to shade. Seats that cannot be reached are drawn in orange with an icon, so color is not the only signal.
 - Draws one pinch marker at the tightest gap, labeled like "70 cm gap - needs 90 cm".
 - Shows a summary line, "N of M seats reachable at W cm".
 - Lets you drag a table (snaps to a 10 cm grid), rotate, add or delete tables, and nudge the selected table with the arrow keys. A table that would overlap another or leave the room snaps back.
 - Click a seat to draw its best route from the entrance.
-- Download the plan as a PNG, copy the layout as JSON, or reload the preset.
+- Download the plan as a PNG, copy the layout and per-seat reachability, widths, routes and pinch coordinates as JSON, or reload the preset.
 
-The preset is designed so that at 90 cm three seats are blocked by a gap of about 70 cm, and moving one table about 30 cm left reconnects all 36 seats.
+At 90 cm the preset has three blocked seats behind T6. Their outer edge is at 1130 cm and the wall is at 1200 cm, leaving a 70 cm gap. Moving T6 30 cm left reconnects all 36 seats.
 
 ## How it works
 
@@ -33,12 +33,12 @@ SeatReach is a static page that runs entirely in the browser: HTML, CSS and plai
 - `core.js`: the calculator, with no screen code so it can be tested on its own.
 - `tests.html`: browser assertions on `core.js`.
 
-The calculator cuts the room into 10 cm cells and computes, for each free cell, the free space around it (a distance transform, measured as a square). A cell is passable if that clearance is at least half the chosen width. A flood fill from the entrance finds the reachable cells, and each seat is reachable if a square of the chosen width can get from the entrance to touch the outer edge of its chair (chairs count as obstacles). To name the pinch point, a widest-path search from the entrance finds the path to the blocked seats whose narrowest spot is widest, and reports that spot and its width.
+For each width, the calculator expands the furniture and wall boundaries by half the square mover’s width. It searches along the resulting horizontal and vertical boundary lines from the entrance. The centre may touch the expanded boundaries, so a gap exactly as wide as the mover passes. A seat is reachable when the square can touch the chair’s outer edge with its centre aligned along that edge. For each seat, the calculator finds the widest feasible route by testing widths at which graph lines meet. A blocked seat shows that route and its limiting width. A pinch marker spans opposing edges when they share a cross-section, or shows a square footprint at the limit.
 
 ## Limits
 
 - Planning aid on a simplified plan. It does not certify accessibility or fire-code compliance.
-- The mover is a square of the chosen width, not a real wheelchair or stroller shape. The grid is 10 cm, so results are only as precise as the grid.
+- The mover is an axis-aligned square of the chosen width. Furniture placement snaps to 10 cm; measurements use the actual drawn rectangles. Measurements are not rounded to the grid. The app’s dimensions and measured widths are exactly representable in JavaScript. With fractional input supplied directly to the calculator, a width between representable numbers is rounded down by less than one floating-point step (less than 0.000000000001 cm for widths in this room). The room, furniture and mover dimensions are simplified.
 - Cut from the proof of concept: real floor plans or photos, curved furniture, doors and turning circles, multiple rooms, and saving to a server or accounts.
 - One rectangular room fixed at 12 m x 8 m, one fixed 1.2 m entrance, and rectangular tables fixed at 180 cm x 75 cm with 6 seats each. The app has no controls to change these sizes.
 - Nothing is saved between visits. Refreshing restores the preset; PNG and JSON export are the only way to keep a record of a layout, and the app cannot load the JSON back. Nothing leaves the browser.

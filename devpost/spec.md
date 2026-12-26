@@ -5,6 +5,8 @@ status: approved
 
 # SeatReach — Technical Spec
 
+> This is the plan written for the hackathon. The app no longer measures on the 10 cm grid described here; see the README for how it measures now.
+
 > Approval note: approved provisionally by the learner's relay assistant under the learner's instruction to proceed; product answers marked [AI-provisional] await the learner's confirmation.
 >
 > Confirmation (2026-10-27, after submission): the learner reviewed the [AI-provisional] answers in this document and kept them all as written. The marks stay to show which answers the relay assistant drafted.
