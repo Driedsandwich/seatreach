@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Clipboard fallback checks</title>
+</head>
+<body>
+  <a href="tests.html">Back to the geometry checks</a>
+  <h1>Clipboard fallback checks</h1>
+  <pre id="results" aria-live="polite">Running tests…</pre>
+  <div hidden>
+    <div id="app-name"></div>
+    <div id="summary"></div>
+    <div id="summary-status"></div>
+    <div id="insight"><span class="insight-icon"></span><p id="insight-text"></p></div>
+    <div id="feedback"></div>
+    <div id="route-note"></div>
+    <div><canvas id="plan"></canvas></div>
+    <input id="width" type="range" min="60" max="120" step="5" value="90">
+    <output id="width-value"></output>
+    <select id="table-select"></select>
+    <select id="seat-select"></select>
+    <button id="rotate"></button><button id="delete"></button><button id="add"></button>
+    <button id="preset"></button><button id="download"></button><button id="copy"></button>
+  </div>
+  <dialog id="copy-dialog"><textarea id="json-text"></textarea><button id="close-copy"></button></dialog>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (async () => {
+      const byId = id => document.getElementById(id);
+      const results = byId('results'), attempts = [];
+      const afterResponse = () => new Promise(resolve => setTimeout(resolve, 0));
+      let copiedWidth, failures = 0;
+      results.textContent = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: json => new Promise((resolve, reject) => {
+          const width = JSON.parse(json).requiredWidth;
+          attempts.push({ width, accept() { copiedWidth = width; resolve(); }, reject });
+        }) },
+      });
+      function copyAt(width) {
+        byId('width').value = String(width);
+        byId('width').dispatchEvent(new Event('input'));
+        byId('copy').click();
+      }
+      async function test(name, assertion) {
+        try {
+          attempts.length = 0;
+          copiedWidth = undefined;
+          byId('preset').click();
+          await assertion();
+          results.textContent += 'PASS ' + name + '\n';
+        } catch (error) {
+          failures++;
+          results.textContent += 'FAIL ' + name + ': ' + error.message + '\n';
+        } finally {
+          byId('copy-dialog').close();
+        }
+      }
+      await test('an older clipboard rejection leaves the latest manual copy available', async () => {
+        copyAt(90);
+        copyAt(120);
+        if (attempts.length !== 1) throw new Error('clipboard writes overlap');
+        attempts[0].reject(new Error('Older request denied'));
+        await afterResponse();
+        if (byId('copy-dialog').open) throw new Error('the older layout opened for manual copy');
+        if (attempts[1]?.width !== 120) throw new Error('the latest write did not start');
+        attempts[1].reject(new Error('Newer request denied'));
+        await afterResponse();
+        const width = JSON.parse(byId('json-text').value).requiredWidth;
+        if (!byId('copy-dialog').open || width !== 120) throw new Error('expected 120 cm for manual copy');
+      });
+      await test('overlapping copies leave the latest layout on the clipboard', async () => {
+        copyAt(90);
+        copyAt(120);
+        copyAt(60);
+        if (attempts.length !== 1) throw new Error('clipboard writes overlap');
+        attempts[0].accept();
+        await afterResponse();
+        if (attempts.length !== 2 || attempts[1].width !== 60) throw new Error('a superseded layout was written');
+        if (byId('feedback').textContent === 'Layout JSON copied.') throw new Error('the older copy was reported as current');
+        attempts[1].accept();
+        await afterResponse();
+        if (copiedWidth !== 60 || byId('feedback').textContent !== 'Layout JSON copied.' || byId('copy-dialog').open)
+          throw new Error('the latest layout was not copied');
+      });
+      results.textContent += failures ? 'FAILURES: ' + failures : 'ALL PASS';
+    })();
+  </script>
+</body>
+</html>

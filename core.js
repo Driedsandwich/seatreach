@@ -308,7 +308,12 @@
     const half = width / 2;
     let fallback, first = points.length;
     while (first > 0 && !comesNear(wider, points[first - 1], slack)) first--;
-    for (const p of points.slice(first)) {
+    // Keep a bottleneck found beyond the wider mover's reach. If there
+    // is none, also check the point where it could approach the pinch.
+    const candidates = points.slice(first), approach = points[first - 1];
+    if (approach) candidates.push(approach);
+    for (const p of candidates) {
+      if (p === approach && fallback) break;
       const left = p.x - half, right = p.x + half, top = p.y - half, bottom = p.y + half;
       const west = [], east = [], north = [], south = [];
       for (const r of rects) {
