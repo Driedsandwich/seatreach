@@ -8,7 +8,7 @@ SeatReach checks whether every seat in a small table layout can be reached from 
 
 - Live demo: https://driedsandwich.github.io/seatreach/
 - Locally: download the repository and open `index.html` in a modern desktop browser. No install, no build step.
-- Tests: open `tests.html` in the browser. It prints "ALL PASS" when the checks succeed.
+- Tests: open `tests.html`, `tests-placement.html`, `tests-export.html` and `tests-clipboard.html` in the browser. Each prints "ALL PASS" when its checks succeed.
 - Demo video: https://youtu.be/RUyXQaavJl4
 
 ## What it does
@@ -18,9 +18,9 @@ SeatReach checks whether every seat in a small table layout can be reached from 
 - Shades in teal the floor that the mover's centre can reach. An opening exactly as wide as the mover is passable but too thin to shade. Seats that cannot be reached are drawn in orange with an icon, so color is not the only signal.
 - Draws one pinch marker at the tightest gap, labeled like "70 cm gap - needs 90 cm".
 - Shows a summary line, "N of M seats reachable at W cm".
-- Lets you drag a table (snaps to a 10 cm grid), rotate, add or delete tables, and nudge the selected table with the arrow keys. A table that would overlap another or leave the room snaps back.
+- Lets you drag a table (snaps to a 10 cm grid), rotate, add or delete tables, and nudge the selected table with the arrow keys. A table that would overlap another or leave the room snaps back. Add table prefers a horizontal placement near the middle, then looks for space across the room in either orientation.
 - Click a seat to draw its best route from the entrance.
-- Download the plan as a PNG, copy the layout and per-seat reachability, widths, routes and pinch coordinates as JSON, or reload the preset.
+- Download the plan as a PNG, copy the layout and per-seat reachability, widths, routes and pinch coordinates as JSON, or reload the preset. Check your browser’s downloads to confirm the PNG was saved. If clipboard access is unavailable, the layout is shown for manual copy.
 
 At 90 cm the preset has three blocked seats behind T6. Their outer edge is at 1130 cm and the wall is at 1200 cm, leaving a 70 cm gap. Moving T6 30 cm left reconnects all 36 seats.
 
@@ -31,7 +31,7 @@ SeatReach is a static page that runs entirely in the browser: HTML, CSS and plai
 - `index.html`, `style.css`: layout and the drafting-paper look.
 - `app.js`: drawing on a canvas, dragging, buttons and the summary.
 - `core.js`: the calculator, with no screen code so it can be tested on its own.
-- `tests.html`: browser assertions on `core.js`.
+- `tests.html`: browser assertions on `core.js`. The placement, export and clipboard test pages exercise the controls in `app.js`.
 
 For each width, the calculator expands the furniture and wall boundaries by half the square mover’s width. It searches along the resulting horizontal and vertical boundary lines from the entrance. The centre may touch the expanded boundaries, so a gap exactly as wide as the mover passes. A seat is reachable when the square can touch the chair’s outer edge with its centre aligned along that edge. For each seat, the calculator finds the widest feasible route by testing widths at which graph lines meet. A blocked seat shows that route and its limiting width. A pinch marker spans opposing edges when they share a cross-section, or shows a square footprint at the limit.
 

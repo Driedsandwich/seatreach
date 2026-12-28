@@ -218,12 +218,29 @@ document.addEventListener('keydown', event => {
 $('width').addEventListener('input', event => { width = Number(event.target.value); refresh(); });
 $('add').addEventListener('click', () => {
   let candidate = null;
-  // Prefer somewhere with comfortable spacing; fall back to any legal spot.
-  for (const margin of [100, 0]) {
-    for (let y = 140; y <= 650 && !candidate; y += 10) for (let x = 100; x <= 920 && !candidate; x += 10) {
-      const t = { id: 'T' + nextId, x, y, rotated: false }, g = Core.geometry(t);
-      const crowded = tables.some(o => { const b = Core.geometry(o); return x < b.x + b.w + margin && x + g.w + margin > b.x && y - 45 < b.y + b.h + 45 + margin && y + g.h + 45 + margin > b.y - 45; });
-      if ((!margin || !crowded) && Core.canPlace(t, tables)) candidate = t;
+  const id = 'T' + nextId;
+  const preferred = { left: 100, right: 920, top: 140, bottom: 650 };
+  const room = { left: 0, right: Core.ROOM.width, top: 0, bottom: Core.ROOM.height };
+  const furniture = analysis.shapes.flatMap(t => [t, ...t.seats]);
+  // Prefer a horizontal table near the middle. If that fails, check both
+  // orientations across the room before reporting that it is full.
+  const passes = [
+    { ...preferred, rotated: false, margin: 100 },
+    { ...preferred, rotated: false, margin: 0 },
+    { ...room, rotated: false, margin: 0 },
+    { ...room, rotated: true, margin: 0 }
+  ];
+  for (const { left, right, top, bottom, rotated, margin } of passes) {
+    const { w, h } = Core.geometry({ id, x: 0, y: 0, rotated });
+    const obstacles = margin ? analysis.shapes : furniture, chairSpace = margin ? 45 : 0;
+    for (let y = top; y <= bottom && !candidate; y += Core.CELL) {
+      for (let x = left; x <= right && !candidate; x += Core.CELL) {
+        // Skip a blocked tabletop before checking its chairs and room bounds.
+        if (obstacles.some(b => x < b.x + b.w + margin && x + w + margin > b.x &&
+          y - chairSpace < b.y + b.h + chairSpace + margin && y + h + chairSpace + margin > b.y - chairSpace)) continue;
+        const table = { id, x, y, rotated };
+        if (Core.canPlace(table, tables)) candidate = table;
+      }
     }
     if (candidate) break;
   }
@@ -251,17 +268,31 @@ $('download').addEventListener('click', () => {
   exportCanvas.toBlob(blob => {
     if (!blob) { feedback('PNG export failed. Please try again.'); return; }
     const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `${APP_NAME.toLowerCase()}-plan.png`; document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000); feedback('Plan PNG downloaded.');
+    setTimeout(() => URL.revokeObjectURL(url), 10000); feedback('PNG download requested. Check your downloads.');
   }, 'image/png');
 });
+let copyRequest = 0;
+/** @type {Promise<void> | null} */
+let pendingCopy = null;
 $('copy').addEventListener('click', async () => {
+  const request = ++copyRequest;
   const seats = analysis.seats.map(({ id, reachable, gap, route, pinch }) => ({ id, reachable, gap, route, pinch }));
   const json = JSON.stringify({ app: APP_NAME, version: 1, units: 'cm', room: Core.ROOM, requiredWidth: width, tables,
     analysis: { reachable: analysis.reachable, seats } }, null, 2);
   try {
+    // Wait for the earlier write so it cannot replace a newer layout.
+    if (pendingCopy) await pendingCopy.catch(() => {});
+    if (request !== copyRequest) return;
     if (!navigator.clipboard || !window.isSecureContext) throw new Error('Manual copy required');
-    await navigator.clipboard.writeText(json); feedback('Layout JSON copied.');
+    try {
+      pendingCopy = navigator.clipboard.writeText(json);
+      await pendingCopy;
+    } finally {
+      pendingCopy = null;
+    }
+    if (request === copyRequest) feedback('Layout JSON copied.');
   } catch {
+    if (request !== copyRequest) return;
     $('json-text').value = json; $('copy-dialog').showModal(); $('json-text').focus(); $('json-text').select();
     feedback('Use the text box to copy your layout.');
   }

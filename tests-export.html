@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Plan export checks</title>
+</head>
+<body>
+  <a href="tests.html">Back to the geometry checks</a>
+  <h1>Plan export checks</h1>
+  <pre id="results" aria-live="polite">Running tests…</pre>
+  <div hidden>
+    <div id="app-name"></div>
+    <div id="summary"></div>
+    <div id="summary-status"></div>
+    <div id="insight"><span class="insight-icon"></span><p id="insight-text"></p></div>
+    <div id="feedback"></div>
+    <div id="route-note"></div>
+    <div><canvas id="plan"></canvas></div>
+    <input id="width" type="range" min="60" max="120" step="5" value="90">
+    <output id="width-value"></output>
+    <select id="table-select"></select>
+    <select id="seat-select"></select>
+    <button id="rotate"></button><button id="delete"></button><button id="add"></button>
+    <button id="preset"></button><button id="download"></button><button id="copy"></button>
+    <dialog id="copy-dialog"><textarea id="json-text"></textarea><button id="close-copy"></button></dialog>
+  </div>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+  <script>
+    (() => {
+      const name = 'a canceled PNG download is never reported as saved';
+      const results = document.getElementById('results'), status = document.getElementById('feedback');
+      let requested = false;
+      document.addEventListener('click', event => {
+        if (event.target.matches('a[download="seatreach-plan.png"]')) {
+          requested = event.target.href.startsWith('blob:');
+          event.preventDefault();
+        }
+      });
+      function finish(error) {
+        clearTimeout(timeout);
+        observer.disconnect();
+        results.textContent = error ? 'FAIL ' + name + ': ' + error + '\nFAILURES: 1' : 'PASS ' + name + '\nALL PASS';
+      }
+      const observer = new MutationObserver(() => {
+        if (!requested) finish('the app did not request a PNG download');
+        else if (!status.textContent.includes('requested')) finish('canceled download showed "' + status.textContent + '"');
+        else finish();
+      });
+      const timeout = setTimeout(() => finish('no export status was shown'), 4000);
+      observer.observe(status, { childList: true });
+      document.getElementById('download').click();
+    })();
+  </script>
+</body>
+</html>

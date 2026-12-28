@@ -74,6 +74,20 @@
         const near = dy => C.analyze([{ id: 'T1', x: 470, y: 450 }, { id: 'T2', x: 440, y: 630 + dy }], 65).seats.find(s => s.id === 'T1-1-2');
         return near(0).gap === 60 && near(0).pinch.x > 600 && near(0).pinch.axis === 'y';
       });
+      test('a diagonal pinch touches both chair corners that limit the route', () => {
+        const tables = [{ id: 'A', x: 450, y: 130 }, { id: 'B', x: 400, y: 300 }];
+        const seat = width => C.analyze(tables, width).seats.find(s => s.id === 'A-1-0');
+        const blocked = seat(90);
+        // The limiting corners are (452.5, 255) and (457.5, 250).
+        const expected = { x: 455, y: 252.5, axis: null, gap: 5 };
+        if (!equal(blocked.pinch, expected)) throw new Error('expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(blocked.pinch));
+        return seat(5).reachable && !seat(5.25).reachable && !blocked.reachable;
+      });
+      test('the gap between tables takes precedence over equal spacing between chairs', () => {
+        const tables = [{ id: 'A', x: 790, y: 440 }, { id: 'B', x: 670, y: 680 }];
+        const seat = C.analyze(tables, 90).seats.find(s => s.id === 'A-1-0');
+        return !seat.reachable && equal(seat.pinch, { x: 820, y: 597.5, axis: 'y', gap: 75 });
+      });
       test('each 10 cm left nudge of T6 is legal', () => [10,20,30].every(dx => { const t = { ...preset[5], x: preset[5].x - dx }; return C.canPlace(t, preset); }));
       const g = C.geometry({ id: 'R', x: 300, y: 300, rotated: true });
       test('rotation swaps dimensions and keeps six chairs on long sides', () => g.w === 75 && g.h === 180 && g.seats.length === 6 && g.seats.every(s => s.w === 45 && s.h === 45 && Math.abs(s.dx) === 1 && s.dy === 0));
