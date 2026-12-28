@@ -86,6 +86,47 @@
         if (copiedWidth !== 60 || byId('feedback').textContent !== 'Layout JSON copied.' || byId('copy-dialog').open)
           throw new Error('the latest layout was not copied');
       });
+      await test('the latest copy can finish after focus moves to the paste target', async () => {
+        const clipboard = navigator.clipboard, originalWriteText = clipboard.writeText;
+        const originalItem = Object.getOwnPropertyDescriptor(globalThis, 'ClipboardItem');
+        let focused = true, writing, releaseFirst = () => {};
+        const firstResponse = new Promise(resolve => { releaseFirst = () => resolve(undefined); });
+        Object.defineProperty(globalThis, 'ClipboardItem', {
+          configurable: true,
+          value: class {
+            constructor(data) { this.data = data; }
+            getType(type) { return this.data[type]; }
+          }
+        });
+        clipboard.writeText = async json => {
+          if (!focused) throw new Error('Document is not focused');
+          copiedWidth = JSON.parse(json).requiredWidth;
+          if (copiedWidth === 90) await firstResponse;
+        };
+        clipboard.write = async ([item]) => {
+          if (!focused) throw new Error('Document is not focused');
+          writing = item.getType('text/plain').then(async blob => {
+            copiedWidth = JSON.parse(await blob.text()).requiredWidth;
+          });
+          await writing;
+        };
+        try {
+          copyAt(90);
+          copyAt(120);
+          focused = false;
+          releaseFirst();
+          await writing;
+          await afterResponse();
+          if (copiedWidth !== 120 || byId('copy-dialog').hasAttribute('open') ||
+              byId('feedback').textContent !== 'Layout JSON copied.')
+            throw new Error('expected 120 cm on the clipboard after leaving the plan');
+        } finally {
+          clipboard.writeText = originalWriteText;
+          delete clipboard.write;
+          if (originalItem) Object.defineProperty(globalThis, 'ClipboardItem', originalItem);
+          else Reflect.deleteProperty(globalThis, 'ClipboardItem');
+        }
+      });
       results.textContent += failures ? 'FAILURES: ' + failures : 'ALL PASS';
     })();
   </script>

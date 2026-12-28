@@ -280,17 +280,31 @@ $('copy').addEventListener('click', async () => {
   const json = JSON.stringify({ app: APP_NAME, version: 1, units: 'cm', room: Core.ROOM, requiredWidth: width, tables,
     analysis: { reachable: analysis.reachable, seats } }, null, 2);
   try {
-    // Wait for the earlier write so it cannot replace a newer layout.
-    if (pendingCopy) await pendingCopy.catch(() => {});
-    if (request !== copyRequest) return;
-    if (!navigator.clipboard || !window.isSecureContext) throw new Error('Manual copy required');
-    try {
-      pendingCopy = navigator.clipboard.writeText(json);
-      await pendingCopy;
-    } finally {
-      pendingCopy = null;
+    const clipboard = navigator.clipboard;
+    if (!clipboard || !window.isSecureContext) throw new Error('Manual copy required');
+    const previous = pendingCopy;
+    let write;
+    if (previous && typeof clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+      // Ask for clipboard access on this click, but supply the data in write order.
+      const data = previous.then(() => {
+        if (request !== copyRequest) throw new Error('Copy superseded');
+        return new Blob([json], { type: 'text/plain' });
+      });
+      data.catch(() => {}); // The browser may reject the write without reading the item.
+      write = clipboard.write([new ClipboardItem({ 'text/plain': data })]);
+    } else {
+      if (previous) await previous;
+      if (request !== copyRequest) return;
+      write = clipboard.writeText(json);
     }
-    if (request === copyRequest) feedback('Layout JSON copied.');
+    const settled = write.catch(() => {});
+    // A newer write can fail before an earlier one finishes.
+    const pending = previous ? previous.then(() => settled) : settled;
+    pendingCopy = pending;
+    pending.then(() => { if (pendingCopy === pending) pendingCopy = null; });
+    await write;
+    if (request !== copyRequest) return;
+    feedback('Layout JSON copied.');
   } catch {
     if (request !== copyRequest) return;
     $('json-text').value = json; $('copy-dialog').showModal(); $('json-text').focus(); $('json-text').select();
