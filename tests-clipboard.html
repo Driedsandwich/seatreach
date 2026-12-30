@@ -127,6 +127,27 @@
           else Reflect.deleteProperty(globalThis, 'ClipboardItem');
         }
       });
+      await test('a rejected second copy waits for the first write before offering manual copy', async () => {
+        const clipboard = navigator.clipboard;
+        const originalItem = Object.getOwnPropertyDescriptor(globalThis, 'ClipboardItem');
+        Object.defineProperty(globalThis, 'ClipboardItem', { configurable: true, value: class {} });
+        clipboard.write = async () => { throw new Error('Second request denied'); };
+        try {
+          copyAt(90);
+          copyAt(120);
+          await afterResponse();
+          const offeredEarly = byId('copy-dialog').open;
+          attempts[0].accept();
+          await afterResponse();
+          if (offeredEarly) throw new Error('the first write can overwrite the manual copy');
+          if (!byId('copy-dialog').open || JSON.parse(byId('json-text').value).requiredWidth !== 120)
+            throw new Error('expected the 120 cm layout for manual copy after the first write');
+        } finally {
+          delete clipboard.write;
+          if (originalItem) Object.defineProperty(globalThis, 'ClipboardItem', originalItem);
+          else Reflect.deleteProperty(globalThis, 'ClipboardItem');
+        }
+      });
       results.textContent += failures ? 'FAILURES: ' + failures : 'ALL PASS';
     })();
   </script>

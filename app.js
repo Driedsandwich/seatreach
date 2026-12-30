@@ -279,10 +279,10 @@ $('copy').addEventListener('click', async () => {
   const seats = analysis.seats.map(({ id, reachable, gap, route, pinch }) => ({ id, reachable, gap, route, pinch }));
   const json = JSON.stringify({ app: APP_NAME, version: 1, units: 'cm', room: Core.ROOM, requiredWidth: width, tables,
     analysis: { reachable: analysis.reachable, seats } }, null, 2);
+  const previous = pendingCopy;
   try {
     const clipboard = navigator.clipboard;
     if (!clipboard || !window.isSecureContext) throw new Error('Manual copy required');
-    const previous = pendingCopy;
     let write;
     if (previous && typeof clipboard.write === 'function' && typeof ClipboardItem === 'function') {
       // Ask for clipboard access on this click, but supply the data in write order.
@@ -306,6 +306,8 @@ $('copy').addEventListener('click', async () => {
     if (request !== copyRequest) return;
     feedback('Layout JSON copied.');
   } catch {
+    // An unfinished write could overwrite the user's manual copy.
+    if (previous) await previous;
     if (request !== copyRequest) return;
     $('json-text').value = json; $('copy-dialog').showModal(); $('json-text').focus(); $('json-text').select();
     feedback('Use the text box to copy your layout.');
